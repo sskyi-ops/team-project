@@ -3,6 +3,3 @@ pandas
 folium
 plotly.express
 streamlit_folium
-matplotlib.font_manager
-matplotlib.pyplot
-os
