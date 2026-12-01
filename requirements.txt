@@ -3,3 +3,4 @@ pandas
 folium
 plotly
 streamlit-folium
+matplotlib
