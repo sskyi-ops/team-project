@@ -7,6 +7,7 @@ import plotly.express as px
 # 1. 페이지 기본 설정
 st.set_page_config(
     page_title="부산 공영주차장 정기권 비교 & 탐색",
+    caption="담당: 이현수(행정학과)",
     page_icon="🅿️",
     layout="wide"
 )
