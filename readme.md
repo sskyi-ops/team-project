@@ -77,24 +77,4 @@ streamlit run app.py
 
 ---
 
-## 🚀 Streamlit Community Cloud 배포 가이드
 
-1. 이 저장소(Repository)를 **GitHub**에 업로드합니다. (`.idea/` 등 불필요한 IDE 설정 폴더 제외)
-2. [Streamlit Community Cloud](https://share.streamlit.io/)에 접속하여 GitHub 계정으로 로그인합니다.
-3. **`New app`**을 클릭한 뒤 아래와 같이 설정하고 **`Deploy!`**를 누릅니다.
-   * **Repository:** 본인의 GitHub 저장소 선택
-   * **Branch:** `main`
-   * **Main file path:** `app.py`
-
-> **⚠️ 배포 전 필수 확인 사항 (코드 기반 점검)**
-> 1. **파일명 일치 확인:** `app.py` 코드의 `PAGES` 목록에는 두 번째 페이지 경로가 `pages/2_quiz_page.py`로 설정되어 있습니다. GitHub에 올리기 전 `gemini-code-1796122479651.py` 파일의 이름을 **`2_quiz_page.py`**로 변경해 주세요.
-> 2. **`requirements.txt` 필수 포함 패키지:** 코드에서 사용된 아래 라이브러리가 `requirements.txt`에 모두 포함되어 있어야 배포 시 오류가 발생하지 않습니다.
->    ```text
->    streamlit
->    pandas
->    folium
->    streamlit-folium
->    plotly
->    matplotlib
->    ```
-> 3. **한글 폰트 (선택):** Linux 기반의 Streamlit Cloud 환경에서 `matplotlib` 차트의 한글 깨짐을 방지하려면 저장소 최상단 경로에 `NanumGothic.ttf` 폰트 파일을 함께 업로드하는 것을 권장합니다.
