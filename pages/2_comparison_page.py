@@ -19,7 +19,7 @@ else:
         plt.rcParams['font.family'] = 'AppleGothic'
 plt.rcParams['axes.unicode_minus'] = False
 
-# 2. 업로드하신 CSV의 37개 주차장 코드 및 위경도 기반 실제 위치/주차장명 고정 매핑 (지연 시간 0초)
+# 2. 주차장 코드별 실제 이름 고정 매핑
 PARKING_NAME_MAP = {
     "A01": "해운대 재송역 인근 공영주차장 (A01)",
     "A02": "사상 구포역 인근 공영주차장 (A02)",
@@ -60,45 +60,88 @@ PARKING_NAME_MAP = {
     "A48": "남구 대연·경성대부경대역 인근 공영주차장 (A48)",
 }
 
-# 이용구분 코드 한글 변환
-TYPE_MAP = {
-    "O1": "주간 정기권 (O1)",
-    "O2": "야간 정기권 (O2)",
-    "O3": "전일 정기권 (O3)",
+SHORT_NAME_MAP = {
+    "A01": "재송역(A01)", "A02": "구포역(A02)", "A03": "망미·수영(A03)",
+    "A04": "중동역(A04)", "A05": "해운대역(A05)", "A06": "장산·좌동(A06)",
+    "A07": "노포역(A07)", "A09": "해운대해수욕장(A09)", "A10": "미포·달맞이(A10)",
+    "A11": "센텀·우동(A11)", "A12": "과정교·토곡(A12)", "A13": "반여·원동역(A13)",
+    "A14": "보수·부평시장(A14)", "A15": "영도 남항(A15)", "A16": "자갈치·남포(A16)",
+    "A18": "동백역(A18)", "A19": "부산대역(A19)", "A20": "장전역(A20)",
+    "A21": "화명역(A21)", "A22": "주례역(A22)", "A24": "해리단길(A24)",
+    "A25": "동백섬입구(A25)", "A26": "명륜역(A26)", "A27": "구서역(A27)",
+    "A28": "토성·충무동(A28)", "A29": "장전·구서(A29)", "A32": "남산역(A32)",
+    "A33": "하단역(A33)", "A34": "동래역(A34)", "A35": "미남역(A35)",
+    "A40": "재송 센텀(A40)", "A41": "민락수변(A41)", "A42": "괘법르네시떼(A42)",
+    "A432": "교대역(A432)", "A433": "구포시장·덕천(A433)", "A434": "백양터널·당감(A434)",
+    "A48": "대연·경성대(A48)",
 }
 
-st.title("🅿️ 부산 공영주차장 정기권 금액 및 이용 건수 비교")
-st.write("CSV 파일을 업로드한 뒤, 비교하고 싶은 주차장을 **2곳 이상** 선택해주세요.")
-
-# 3. CSV 파일 업로드 칸
-uploaded_file = st.file_uploader("📂 CSV 파일을 넣어주세요", type=['csv'])
-
-if uploaded_file is not None:
-    df = None
+def read_csv_auto(file_source):
     for enc in ['utf-8', 'cp949', 'euc-kr', 'utf-8-sig']:
         try:
-            uploaded_file.seek(0)
-            df = pd.read_csv(uploaded_file, encoding=enc)
-            break
+            if hasattr(file_source, 'seek'):
+                file_source.seek(0)
+            return pd.read_csv(file_source, encoding=enc)
         except Exception:
             continue
+    return None
 
-    if df is None:
-        st.error("CSV 파일을 읽을 수 없습니다.")
-        st.stop()
+# ✅ [공통 규칙 필수] 페이지 맨 위 제목과 담당자 표기
+st.title("부산 공영주차장 정기권 금액 및 이용 건수 비교")
+st.caption("담당: 손서영(일어일문학과)")
 
-    # 주차장 이름 즉시 매핑 (API 호출 없음)
-    df['주차장명'] = df['주차장코드'].astype(str).str.strip().map(
-        lambda x: PARKING_NAME_MAP.get(x, f"부산 공영주차장 ({x})")
-    )
+st.write("비교하고 싶은 부산 공영주차장을 **2곳 이상** 선택해주세요.")
 
-    # 주차장별 전체 이용 건수 (행 개수 카운트) 및 대표 정기권 금액(최빈값) 계산
-    summary_df = df.groupby(['주차장코드', '주차장명'], as_index=False).agg(
-        총이용건수=('번호', 'count'),
+# ✅ [공통 규칙 필수] data/ 폴더에서 데이터 읽기 (직접 CSV 업로드도 지원)
+uploaded_file = st.file_uploader("📂 CSV 파일을 넣어주세요 (미업로드 시 data/ 폴더 기본 파일 자동 사용)", type=['csv'])
+
+default_paths = [
+    "data/부산시설공단_공영주차장별 정기권 이용 데이터_20261014.csv",
+    "부산시설공단_공영주차장별 정기권 이용 데이터_20261014.csv",
+]
+
+df = None
+if uploaded_file is not None:
+    df = read_csv_auto(uploaded_file)
+else:
+    for path in default_paths:
+        if os.path.exists(path):
+            df = read_csv_auto(path)
+            break
+
+if df is not None:
+    df['주차장코드'] = df['주차장코드'].astype(str).str.strip()
+    df['주차장명'] = df['주차장코드'].map(lambda x: PARKING_NAME_MAP.get(x, f"부산 공영주차장 ({x})"))
+    df['짧은이름'] = df['주차장코드'].map(lambda x: SHORT_NAME_MAP.get(x, x))
+
+    st.divider()
+
+    # 3. 이용권 종류 선택 필터 + 주차장 2곳 이상 선택
+    col_filter1, col_filter2 = st.columns([1, 2])
+
+    with col_filter1:
+        selected_type = st.radio(
+            "1️⃣ 정기권 이용구분 선택",
+            options=["전체 (대표가)", "주간권 (O1)", "야간권 (O2)", "전일권 (O3)"],
+            index=0
+        )
+
+    type_code_map = {
+        "주간권 (O1)": "O1",
+        "야간권 (O2)": "O2",
+        "전일권 (O3)": "O3",
+    }
+
+    if selected_type in type_code_map:
+        filtered_raw = df[df['이용구분'] == type_code_map[selected_type]].copy()
+    else:
+        filtered_raw = df.copy()
+
+    summary_df = filtered_raw.groupby(['주차장코드', '주차장명', '짧은이름'], as_index=False).agg(
+        이용건수=('번호', 'count'),
         대표정기권금액=('금액', lambda x: int(x.mode().iloc[0]))
     )
 
-    # 이용구분별(O1 주간 / O2 야간 / O3 전일) 대표 금액 피벗 테이블 생성
     type_price = df.groupby(['주차장명', '이용구분'])['금액'].agg(lambda x: int(x.mode().iloc[0])).unstack(fill_value=0).reset_index()
     for col_code in ['O1', 'O2', 'O3']:
         if col_code not in type_price.columns:
@@ -106,16 +149,13 @@ if uploaded_file is not None:
 
     merged_df = pd.merge(summary_df, type_price, on='주차장명', how='left')
 
-    st.divider()
-
-    # 4. 주차장 2곳 이상 선택
-    st.subheader("비교할 주차장 선택 (2곳 이상)")
-    parking_options = merged_df['주차장명'].tolist()
-    selected_parkings = st.multiselect(
-        "비교할 공영주차장을 2곳 이상 선택하세요:",
-        options=parking_options,
-        placeholder="여기를 클릭해 주차장을 2곳 이상 선택하세요"
-    )
+    with col_filter2:
+        parking_options = merged_df['주차장명'].tolist()
+        selected_parkings = st.multiselect(
+            "2️⃣ 비교할 공영주차장 선택 (2곳 이상)",
+            options=parking_options,
+            placeholder="여기를 클릭해 주차장을 2곳 이상 선택하세요"
+        )
 
     if len(selected_parkings) < 2:
         st.warning("⚠️ 비교를 위해 주차장을 **2곳 이상** 선택해주세요.")
@@ -124,35 +164,34 @@ if uploaded_file is not None:
 
         st.divider()
 
-        # [결과 1] 정기권 금액 비교 (카드 + 상세 표)
-        st.subheader("💰 정기권 금액 비교 (기본 월 정기권 기준)")
+        # [결과 1] 정기권 금액 비교
+        st.subheader(f"💰 정기권 금액 비교 — {selected_type}")
         metric_cols = st.columns(len(comp_df))
         min_price = comp_df['대표정기권금액'].min()
 
         for idx, (_, row) in enumerate(comp_df.iterrows()):
             with metric_cols[idx]:
                 price_val = int(row['대표정기권금액'])
-                title_label = f"🏆 {row['주차장명']} (최저가)" if price_val == min_price else row['주차장명']
+                title_label = f"🏆 {row['짧은이름']} (최저가)" if price_val == min_price else row['짧은이름']
                 st.metric(label=title_label, value=f"{price_val:,} 원")
 
-        # 이용구분별 금액 및 이용 건수 표
-        table_df = comp_df[['주차장명', '대표정기권금액', 'O1', 'O2', 'O3', '총이용건수']].copy()
+        table_df = comp_df[['주차장명', '대표정기권금액', 'O1', 'O2', 'O3', '이용건수']].copy()
         table_df['대표정기권금액'] = table_df['대표정기권금액'].apply(lambda x: f"{int(x):,}원")
         table_df['O1'] = table_df['O1'].apply(lambda x: f"{int(x):,}원" if x > 0 else "-")
         table_df['O2'] = table_df['O2'].apply(lambda x: f"{int(x):,}원" if x > 0 else "-")
         table_df['O3'] = table_df['O3'].apply(lambda x: f"{int(x):,}원" if x > 0 else "-")
-        table_df['총이용건수'] = table_df['총이용건수'].apply(lambda x: f"{int(x):,}건")
-        table_df.columns = ["주차장 이름", "대표 정기권 금액", "주간권(O1)", "야간권(O2)", "전일권(O3)", "총 이용 건수"]
+        table_df['이용건수'] = table_df['이용건수'].apply(lambda x: f"{int(x):,}건")
+        table_df.columns = ["주차장 이름", f"선택 기준 금액({selected_type})", "주간권(O1)", "야간권(O2)", "전일권(O3)", "이용 건수"]
         st.dataframe(table_df, use_container_width=True, hide_index=True)
 
         st.divider()
 
         # [결과 2] 이용 건수 비교 (막대그래프)
-        st.subheader("📊 이용 건수 비교 (막대그래프)")
+        st.subheader(f"📊 이용 건수 비교 (막대그래프) — {selected_type}")
 
-        fig, ax = plt.subplots(figsize=(9, 4.8))
-        x_labels = comp_df['주차장명'].tolist()
-        y_values = comp_df['총이용건수'].astype(int).tolist()
+        fig, ax = plt.subplots(figsize=(9, 4.6))
+        x_labels = comp_df['짧은이름'].tolist()
+        y_values = comp_df['이용건수'].astype(int).tolist()
 
         bars = ax.bar(x_labels, y_values, color='#2563EB', width=0.45)
 
@@ -169,7 +208,7 @@ if uploaded_file is not None:
                 fontproperties=font_prop
             )
 
-        ax.set_title("선택한 주차장별 총 정기권 이용 건수 비교", fontsize=13, pad=15, fontproperties=font_prop)
+        ax.set_title(f"선택한 주차장별 정기권 이용 건수 ({selected_type})", fontsize=13, pad=15, fontproperties=font_prop)
         ax.set_ylabel("이용 건수 (건)", fontsize=11, fontproperties=font_prop)
         max_y = max(y_values) if max(y_values) > 0 else 10
         ax.set_ylim(0, max_y * 1.2)
@@ -183,3 +222,15 @@ if uploaded_file is not None:
 
         plt.tight_layout()
         st.pyplot(fig, clear_figure=True)
+
+        # [결과 3] 한눈에 보는 추천 요약
+        cheapest_row = comp_df.loc[comp_df['대표정기권금액'].idxmin()]
+        most_used_row = comp_df.loc[comp_df['이용건수'].idxmax()]
+
+        st.success(
+            f"📌 **비교 요약 ({selected_type})**\n\n"
+            f"- **가장 저렴한 주차장:** **{cheapest_row['주차장명']}** (월 {int(cheapest_row['대표정기권금액']):,}원)\n"
+            f"- **이용 건수가 가장 많은 주차장:** **{most_used_row['주차장명']}** (총 {int(most_used_row['이용건수']):,}건)"
+        )
+else:
+    st.error("⚠️ `data/부산시설공단_공영주차장별 정기권 이용 데이터_20261014.csv` 파일을 찾을 수 없습니다. `data/` 폴더에 CSV 파일을 넣거나 위 상자에서 업로드해주세요.")
